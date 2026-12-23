@@ -32,7 +32,7 @@ export declare const FALLBACK_THINKING_LANGUAGE: 'en';
 export declare const THINKING_LANGUAGES: ThinkingLanguage[];
 /** The catalog ids, in catalog order. */
 export declare const THINKING_LANGUAGE_IDS: string[];
-/** Durable settings schema (default `auto`; every enum value carries a label; the field is volatile on DSH 0.2.x, marked and referenced by this plugin so an older schemastery works too). */
+/** Durable settings schema (default `auto`; every enum value carries a label; the field is volatile on DSH 0.2.x/0.3.x, marked and referenced by this plugin so an older schemastery works too). */
 export declare const Config: import('@deepseek-ai/schemastery').SchemasteryObject<{
     language: string | VolatileField<string>;
 }>;
@@ -47,7 +47,7 @@ export interface SettingsReader {
 }
 
 /**
- * A live reference to one volatile config field. DSH 0.2.x wraps a volatile
+ * A live reference to one volatile config field. DSH 0.2.x/0.3.x wraps a volatile
  * field in a frozen `{ get() }` handle whose owning runtime swaps the value in
  * place, so the reference itself is stable and always reads current. The
  * protocol is keyed by `Symbol.for('cosmokit.volatile.write')`, which is why a
@@ -58,7 +58,7 @@ export interface VolatileField<T = unknown> {
 }
 
 /**
- * One resolved config section — this plugin's own config on DSH 0.2.x, where
+ * One resolved config section — this plugin's own config on DSH 0.2.x/0.3.x, where
  * the loader entry *is* the settings namespace. The preference field holds
  * either the plain value or a {@link VolatileField}.
  */
@@ -91,7 +91,7 @@ export declare function currentLanguage(settings: SettingsHandle | undefined | n
  * Resolve the effective thinking-language id from an already-read preference.
  * @param preference - the stored value (`auto` means "follow the system").
  * @param services - optional settings service used to read `locale.preference`
- *   (through `get(ns)` on 0.1.x and through `describe()` on 0.2.x).
+ *   (through `get(ns)` on 0.1.x and through `describe()` on 0.2.x/0.3.x).
  * @param systemLocales - optional detected system locales, most specific first.
  */
 export declare function resolveLanguagePreference(preference: string | undefined | null, services?: SettingsReader | undefined | null, systemLocales?: string | string[] | undefined): string;
@@ -99,7 +99,7 @@ export declare function resolveLanguagePreference(preference: string | undefined
  * Resolve the effective thinking-language id for one settings snapshot.
  * @param settings - the handle carrying the preference.
  * @param services - optional settings service used to read `locale.preference`
- *   (through `get(ns)` on 0.1.x and through `describe()` on 0.2.x).
+ *   (through `get(ns)` on 0.1.x and through `describe()` on 0.2.x/0.3.x).
  * @param systemLocale - optional detected system locale(s).
  */
 export declare function resolveLanguage(settings: SettingsHandle | undefined | null, services?: SettingsReader | undefined | null, systemLocale?: string | string[]): string;
@@ -121,7 +121,7 @@ export declare function resetRegistration(): void;
 /**
  * Claim the settings namespace and register the prompt surfaces.
  * @param ctx - host plugin context.
- * @param config - this plugin's resolved config; on DSH 0.2.x its volatile
+ * @param config - this plugin's resolved config; on DSH 0.2.x/0.3.x its volatile
  *   field is the live preference and the read handle for the prompt surfaces.
  */
 export declare function apply(ctx: Context, config?: SettingsSection): void;

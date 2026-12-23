@@ -444,7 +444,7 @@ const chevronStub = (props) => ({ type: "chevron", props });
 const requireStub = (specifier) => {
 	if (specifier === "react") return { createElement: (type, props, ...children) => ({ type, props, children }), useState: (initial) => [initial, () => {}] };
 	if (specifier === "react/jsx-runtime") throw new Error("client bundle required react/jsx-runtime; it must build elements through the platform React or a plain description");
-	if (specifier === "@deepseek-ai/dsh-client-ui-primitives") return { Menu: menuStub, IconChevronDownOutlineRegular: chevronStub };
+	if (specifier === "@deepseek-ai/dsh-client-ui-primitives/client") return { Menu: menuStub, IconChevronDownOutlineRegular: chevronStub };
 	throw new Error(`client bundle required an unavailable module: ${specifier}`);
 };
 const registrationsSeen = [];
@@ -590,7 +590,7 @@ if (clientExports !== undefined) {
 		}),
 		describe: () => ({ namespaces: [{ ns: THINKING_NAMESPACE, schema: Config.toJSON() }] })
 	};
-	const formSnapshot = { status: "ready", value: { language: "ja" }, revision: 5, writable: true };
+	let formSnapshot = { status: "loading", value: undefined, revision: undefined, writable: false };
 	let formListener;
 	let whileServedCalls = 0;
 	const configForms = {
@@ -622,15 +622,27 @@ if (clientExports !== undefined) {
 		typeof row?.options.label === "function" ? row.options.label() : "(no label)"
 	);
 	check("client registers its dictionaries", dictionaries.length === 1 && dictionaries[0].locales.includes("zh") && dictionaries[0].locales.includes("en"));
-	const syncs = [];
-	const boundActions = row?.options.inject({ sync: (...args) => syncs.push(args) });
+	const pageStore = row?.options.store?.create();
+	const boundActions = pageStore === undefined ? undefined : row.options.inject(pageStore.actions);
 	check("client exposes a setLanguage write path", typeof boundActions?.setLanguage === "function");
 	check("client adopts the settings transport snapshot", typeof formListener === "function");
-	check("client pushes the served language and revision through the store", syncs.length === 1 && syncs[0][0] === "ja" && syncs[0][2] === 5, JSON.stringify(syncs));
+	const loadingState = pageStore?.getSnapshot();
+	check(
+		"client ignores the loading configForms snapshot instead of showing a false auto",
+		loadingState?.revision === -1 && loadingState?.language === THINKING_LANGUAGE_DEFAULT,
+		JSON.stringify(loadingState)
+	);
+	// DSH 0.3 can deliver its first ready namespace at revision 0. That value
+	// must land after the loading snapshot; the old `catalog.length > 1` guard
+	// silently dropped it, leaving the picker on "auto" until a manual write.
+	formSnapshot = { status: "ready", value: { language: "ja" }, revision: 0, writable: true };
+	if (typeof formListener === "function") formListener();
+	const hydrated = pageStore?.getSnapshot();
+	check("client adopts a ready snapshot at revision zero", hydrated?.language === "ja" && hydrated?.revision === 0, JSON.stringify(hydrated));
 	check(
 		"client reads the catalog through the describe mirror",
-		JSON.stringify(syncs[0]?.[1]) === JSON.stringify([{ id: "auto" }, { id: "de", label: "Deutsch" }]),
-		JSON.stringify(syncs[0]?.[1])
+		JSON.stringify(hydrated?.catalog) === JSON.stringify([{ id: "auto" }, { id: "de", label: "Deutsch" }]),
+		JSON.stringify(hydrated?.catalog)
 	);
 
 	// The page is a single row, the same shape as the built-in Language /
@@ -702,6 +714,73 @@ if (clientExports !== undefined) {
 	check("client registers the page through the legacy settings scope", slotRegistrations.length === 1 && typeof scopeListener === "function");
 	check("client keeps the legacy write path", typeof slotRegistrations[0]?.options.inject({ sync: () => {} })?.setLanguage === "function");
 	check("client registers its dictionaries on the legacy generation too", dictionaries.length === 2);
+
+	// (4) DSH 0.3 stylesheet ownership: the style tag is inserted by apply, not
+	// as a module-factory side effect, and its effect disposer removes it.
+	const styleBefore = registrationsSeen.length;
+	globalThis.window = {
+		__ModuleLoader__: {
+			load(registration) {
+				registrationsSeen.push(registration);
+			}
+		}
+	};
+	await import("./lib/client.js?style-owner");
+	delete globalThis.window;
+	const styleExports = registrationsSeen[styleBefore].factory(requireStub);
+	const styleTags = [];
+	const fakeDocument = {
+		createElement(tagName) {
+			return {
+				tagName,
+				dataset: {},
+				textContent: "",
+				parentNode: null,
+				remove() {
+					const index = styleTags.indexOf(this);
+					if (index >= 0) styleTags.splice(index, 1);
+					this.parentNode = null;
+				}
+			};
+		},
+		head: {
+			appendChild(tag) {
+				tag.parentNode = this;
+				styleTags.push(tag);
+			}
+		}
+	};
+	const styleDisposers = [];
+	const styleCtx = {
+		get: () => undefined,
+		effect(fn) {
+			const dispose = fn();
+			if (typeof dispose === "function") styleDisposers.push(dispose);
+			return () => {};
+		},
+		inject() {
+			return () => {};
+		}
+	};
+	const styleTimeout = globalThis.setTimeout;
+	globalThis.document = fakeDocument;
+	globalThis.setTimeout = () => ({ unref() {} });
+	try {
+		styleExports.apply(styleCtx);
+		check(
+			"client creates its stylesheet from apply with an ownership path",
+			styleTags.length === 1 &&
+				styleTags[0].dataset.plugin === "dsh-thinking-language" &&
+				styleTags[0].dataset.path === "lib/client.js" &&
+				styleTags[0].textContent.includes(".dshtl_page"),
+			JSON.stringify(styleTags[0]?.dataset)
+		);
+		for (const dispose of styleDisposers) dispose();
+		check("disposing the client effect removes its stylesheet", styleTags.length === 0);
+	} finally {
+		globalThis.setTimeout = styleTimeout;
+		delete globalThis.document;
+	}
 }
 
 // --- 6. schema metadata the client reads -----------------------------------
@@ -805,7 +884,7 @@ check("settings page CSS class names are unchanged", missingClasses.length === 0
 const primitiveRequires = [...clientSource.matchAll(/require\("@deepseek-ai\/dsh-client-[^"]*"\)/g)].map((match) => match[0]);
 check(
 	"client bundle borrows the shell dropdown primitives",
-	primitiveRequires.length === 1 && primitiveRequires[0] === 'require("@deepseek-ai/dsh-client-ui-primitives")',
+	primitiveRequires.length === 1 && primitiveRequires[0] === 'require("@deepseek-ai/dsh-client-ui-primitives/client")',
 	primitiveRequires.join(",")
 );
 check(
@@ -833,12 +912,24 @@ const patchSource = readFileSync(join(hostDir, manifest.dsh.bundle.patch), "utf8
 check("bundle patch inserts this package", patchSource.includes(`name: ${manifest.name}`));
 check("package does not require react any more", manifest.peerDependencies.react === undefined);
 check("client half declares its runtime packages", Array.isArray(manifest.dsh.client.inject) && manifest.dsh.client.inject.length > 0);
+check(
+	"client half declares the shell primitives as a runtime package",
+	manifest.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-primitives"),
+	JSON.stringify(manifest.dsh.client.inject)
+);
+check("package uses DSH manifest version 1", manifest.dsh.manifestVersion === 1, String(manifest.dsh.manifestVersion));
+check("package keeps compatibility in engines.dsh rather than the retired dsh.compatibility table", manifest.dsh.compatibility === undefined);
 
-// --- 8b. DSH 0.2.2 host contract ------------------------------------------
+// --- 8b. DSH 0.3 host contract --------------------------------------------
 // `engines.dsh` is the ONE field the boot compatibility gate reads: when it is
 // present the peer requirements are ignored, and a range that excludes the
 // running build makes the whole profile bundle be skipped.
-check("package declares the DSH engine range", manifest.engines?.dsh === ">=0.2.2-rc.1 <0.3.0-0", String(manifest.engines?.dsh));
+check("package declares the DSH 0.3 engine range", manifest.engines?.dsh === "^0.3.0-rc.4", String(manifest.engines?.dsh));
+check(
+	"test dependencies match the DSH 0.3 runtime",
+	manifest.dependencies?.["@deepseek-ai/schemastery"] === "^3.20.1" && manifest.devDependencies?.["@deepseek-ai/cordis"] === "^4.2.1",
+	JSON.stringify({ schemastery: manifest.dependencies?.["@deepseek-ai/schemastery"], cordis: manifest.devDependencies?.["@deepseek-ai/cordis"] })
+);
 check("package no longer peers on the removed primitives package", manifest.peerDependencies["@deepseek-ai/dsh-client-ui-primitives"] === undefined && manifest.peerDependenciesMeta === undefined);
 
 // The Plugin Manager reads the locale catalog and the icon WITHOUT activating

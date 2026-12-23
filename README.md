@@ -63,7 +63,8 @@ dsh plugin --profile web add github:qingmomo233/dsh-thinking-language
 > 包名残留旧名（v1.1 起由 `dsh-plugin-thinking-language` 改为 `dsh-thinking-language`）
 > 会被整包跳过，先 `dsh plugin --profile web remove dsh-plugin-thinking-language` 再装；
 > `engines.dsh` 与当前运行的 DSH 版本不匹配同样会被跳过，日志会写
-> `is incompatible with dsh …`。2.0.0 起要求 `>=0.2.2-rc.1 <0.3.0-0`。
+> `is incompatible with dsh …`。2.1.0 要求 DSH `^0.3.0-rc.4`；仍在使用
+> DSH 0.2.x 的用户请继续使用 2.0.1。
 
 ### 关于设置暴露补丁（仅极旧版本需要）
 
@@ -74,6 +75,8 @@ DSH 0.2.6 起，服务端会向浏览器暴露**全部**已注册的设置命名
 `WEB_SETTINGS_NAMESPACES` 的旧版本上，才需要把 `thinking-language` 加入白名单，
 否则设置页能显示但无法保存（浏览器收到 `settings-not-exposed`）。脚本会先**检测**白名单是否存在：
 
+这些旧版本已不在 2.1.0 的支持范围内，脚本仅为仍维护旧分支的开发者保留。
+
 ```bash
 node scripts/patch-apiproxy.mjs          # 预演：只检测并报告，不修改任何文件
 node scripts/patch-apiproxy.mjs --write  # 确认需要后再写入（会先备份 .dsh-thinking-language.bak）
@@ -81,14 +84,18 @@ node scripts/patch-apiproxy.mjs --write  # 确认需要后再写入（会先备�
 
 ## 使用方法
 
-1. 打开**设置**（齿轮图标）→ 左侧导航中的**思考语言**。
+1. 打开**设置**（齿轮图标）→ 左侧导航中的**思考语言**（也可在「插件」页打开该插件的配置）。
 2. 在该页选择语言（选择「跟随系统（自动）」即使用系统界面语言）。
 3. 开启**新会话**——其思考过程将使用所选语言书写。
 
 ## 兼容性
 
-2.0.0 起面向 **DSH 0.2.2-rc.1** 及同系列版本，通过 `package.json` 的
-`engines.dsh`（`>=0.2.2-rc.1 <0.3.0-0`）声明；客户端资源按 0.2.x 规范提供，
+2.1.0 起面向 **DSH 0.3.0-rc.4** 及 0.3.x，通过 `package.json` 的
+`engines.dsh`（`^0.3.0-rc.4`）声明；清单使用 `dsh.manifestVersion: 1`。客户端按
+0.3 的规范提供：通过 `@deepseek-ai/dsh-client-ui-primitives/client` 使用 shell 原语，
+在 `dsh.client.inject` 声明 primitives 等客户端依赖，并运行在 React 19 上。设置页样式由
+`apply` 的 effect 持有，停用或重载时会随之移除。DSH 0.2.x 用户请继续使用 2.0.1。
+
 插件图标通过 `exports["./icon"]` 暴露，插件管理器的标题/说明来自 `exports` 出来的
 `locale/{en,zh}.json`，因此**未启用**该插件时也能正确显示。
 

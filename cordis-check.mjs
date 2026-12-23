@@ -140,6 +140,65 @@ check("bare container still registers the namespace", bareDocument !== undefined
 check("bare container survives with no prompt services", true);
 await barePlugin.dispose();
 
+// --- DSH 0.3 host generation: SettingsForms has no register()/get(ns) -------
+//
+// The current settings service only publishes `configure()` and `describe()`.
+// The namespace is the plugin's own profile entry and the live value is the
+// volatile reference resolved from the exported Config. Exercise that path with
+// the real Cordis container so a regression in the inject branch, fiber
+// ownership, or volatile reads fails here rather than only in the app.
+class CurrentSettings extends Service {
+	constructor(ctx, document) {
+		super(ctx, "settings");
+		this.document = document;
+		this.policies = [];
+	}
+	configure(presentation, owner = this.ctx.fiber) {
+		const fiber = owner.ctx.fiber;
+		if (this.policies.some((entry) => entry.fiber === fiber)) {
+			throw new Error("Settings presentation is already configured for this plugin instance");
+		}
+		this.policies.push({ presentation: { ...presentation }, owner, fiber });
+		return () => {
+			const index = this.policies.findIndex((entry) => entry.fiber === fiber);
+			if (index >= 0) this.policies.splice(index, 1);
+		};
+	}
+	describe() {
+		return Object.entries(this.document).map(([ns, value]) => ({ ns, value }));
+	}
+}
+
+resetRegistration();
+const currentDocument = { locale: { preference: "ja" } };
+const currentCtx = new Context();
+const currentSettings = new CurrentSettings(currentCtx, currentDocument);
+const currentPrompt = new FakeSystemPrompt(currentCtx);
+const currentResolvedConfig = Config["~standard"].validate({ [THINKING_LANGUAGE_FIELD]: "fr" }).value;
+const currentPlugin = await currentCtx.plugin({ name, inject: [], apply: (pluginCtx) => apply(pluginCtx, currentResolvedConfig) });
+await currentPlugin;
+const currentSection = currentPrompt.sections.get("app:thinking-language");
+check(
+	"DSH 0.3: row policy is configured once on the plugin fiber",
+	currentSettings.policies.length === 1 &&
+		currentSettings.policies[0].presentation.auto === false &&
+		currentSettings.policies[0].fiber === currentPlugin,
+	JSON.stringify({ policies: currentSettings.policies.length, presentation: currentSettings.policies[0]?.presentation })
+);
+check("DSH 0.3: volatile config drives the prompt section", currentSection?.text({}).includes("Français") === true, currentSection?.text({}));
+currentResolvedConfig[THINKING_LANGUAGE_FIELD][Symbol.for("cosmokit.volatile.write")]("de");
+check("DSH 0.3: an in-place volatile write reaches the next assembly", currentSection?.text({}).includes("Deutsch") === true, currentSection?.text({}));
+currentResolvedConfig[THINKING_LANGUAGE_FIELD][Symbol.for("cosmokit.volatile.write")]("auto");
+check("DSH 0.3: auto follows the stored locale through describe()", currentSection?.text({}).includes("日本語") === true, currentSection?.text({}));
+currentDocument.locale = { preference: "zh-TW" };
+check("DSH 0.3: auto follows a changed locale projection", currentSection?.text({}).includes("繁體中文") === true, currentSection?.text({}));
+await currentPlugin.dispose();
+check(
+	"DSH 0.3: disposing removes prompt surfaces and the presentation policy",
+	currentPrompt.sections.size === 0 && currentPrompt.contexts.size === 0 && currentSettings.policies.length === 0,
+	JSON.stringify({ sections: currentPrompt.sections.size, contexts: currentPrompt.contexts.size, policies: currentSettings.policies.length })
+);
+
 // --- client bundle: a LATE locale service must still get the dictionaries ----
 //
 // Regression guard. The browser half registers its row dictionaries through the
@@ -151,7 +210,7 @@ await barePlugin.dispose();
 // service, which is what `ctx.inject` guarantees.
 const clientStub = (spec) => {
 	if (spec === "react") return { createElement: (type, props, ...children) => ({ type, props, children }), useState: (value) => [value, () => {}] };
-	if (spec === "@deepseek-ai/dsh-client-ui-primitives") return { Menu: (props) => ({ type: "menu", props }), IconChevronDownOutlineRegular: (props) => ({ type: "chevron", props }) };
+	if (spec === "@deepseek-ai/dsh-client-ui-primitives/client") return { Menu: (props) => ({ type: "menu", props }), IconChevronDownOutlineRegular: (props) => ({ type: "chevron", props }) };
 	throw new Error(`client bundle required an unavailable module: ${spec}`);
 };
 const captured = [];

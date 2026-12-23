@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.1.0
+
+适配 **DSH 0.3.0-rc.4**（含之后的 0.3.x）。设置命名空间 `thinking-language`、字段
+`language` 及所有已存值保持不变，无需数据迁移；DSH 0.2.x 用户请继续使用 2.0.1。
+
+### 兼容性
+
+- `package.json` 的 `engines.dsh` 改为 `^0.3.0-rc.4`，新增 `dsh.manifestVersion: 1`，
+  移除当前 DSH 不再读取且与新版范围冲突的 `dsh.compatibility` 旧表。原清单因
+  `engines.dsh` 的上界 `<0.3.0-0` 会在启动时被兼容性门禁拒绝。
+- 客户端按 0.3 动态插件规范引用 `@deepseek-ai/dsh-client-ui-primitives/client`
+  （`Menu` 与 `IconChevronDownOutlineRegular` 仍由 shell 提供，无自绘图标），并把
+  `@deepseek-ai/dsh-client-ui-primitives` 加入 `dsh.client.inject`。客户端不使用 JSX 或
+  已移除的 React API，可运行在 DSH 0.3 的 React 19 上。
+- 测试依赖对齐运行版本：`@deepseek-ai/schemastery` 升至 `^3.20.1`，
+  `@deepseek-ai/cordis` 升至 `^4.2.1`。
+
+### 修复
+
+- 设置页首次加载时不再误显示「跟随系统」并丢掉真实选择：忽略 `configForms` 的
+  `loading` 快照，接受 `ready` 且 revision 为 0 的首个就绪快照，并在每次同步时从
+  `describe()` 镜像重新读取候选语言。
+- 设置页样式不再在模块 factory 执行时全局插入，而由 `apply` 的 `ctx.effect` 创建并在
+  停用/重载时移除；`<style>` 使用 0.3 的 `data-plugin` / `data-path` 归属标记。
+
+### 测试
+
+- `smoke-test.mjs` 与 `cordis-check.mjs` 更新为 DSH 0.3 契约：在真实 Cordis 4.2.1 下
+  验证 `settings.configure()`、volatile 值就地更新与 `describe()` 读取、
+  `configForms` 的 `loading` → `ready`（revision 0）、`primitives/client` 及样式生命周期。
+- 在 DSH 0.3.0-rc.4 的隔离 Web profile 中实际安装并验证：设置页可见、shell 下拉菜单可用、
+  选择「Русский」后写入配置且刷新后仍正确显示、插件页显示 v2.1.0，浏览器无报错。
+
 ## 2.0.1
 
 下拉选择框改为 **DeepSeek Harness 原生控件**，并完成浅色 / 深色主题适配。

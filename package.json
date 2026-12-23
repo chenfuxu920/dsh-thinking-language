@@ -1,6 +1,6 @@
 {
   "name": "dsh-thinking-language",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "DSH plugin: switch the language of the agent's thinking/reasoning process (简体中文, 繁體中文, English, Русский, Français, Deutsch, Español, العربية, Português, 日本語)",
   "license": "MIT",
   "repository": {
@@ -47,7 +47,7 @@
     "README.en.md"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": "^0.3.0-rc.4"
   },
   "scripts": {
     "test": "node smoke-test.mjs && node cordis-check.mjs",
@@ -56,31 +56,27 @@
     "patch:apiproxy": "node scripts/patch-apiproxy.mjs"
   },
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives",
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-settings-general"
       ],
       "platform": "web"
-    },
-    "compatibility": {
-      "dsh": ">=0.2.2-rc.1 <0.3.0-0",
-      "dshReleases": {
-        "0.2.2-rc.1": "compatible"
-      }
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.18.1"
+    "@deepseek-ai/schemastery": "^3.20.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1"
+    "@deepseek-ai/cordis": "^4.2.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.1"
+    "@deepseek-ai/cordis": ">=4.2.1 <5.0.0"
   }
 }

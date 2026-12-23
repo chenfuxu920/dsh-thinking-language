@@ -87,8 +87,8 @@ install from the app's own plugin market instead (it accepts only a
 > `dsh-plugin-thinking-language` to `dsh-thinking-language` in v1.1) is skipped —
 > `dsh plugin --profile web remove dsh-plugin-thinking-language` first. An
 > `engines.dsh` mismatch against the running dsh version is skipped too; the log
-> says `is incompatible with dsh …`. Since 2.0.0 the plugin requires
-> `>=0.2.2-rc.1 <0.3.0-0`.
+> says `is incompatible with dsh …`. Version 2.1.0 requires DSH `^0.3.0-rc.4`;
+> users still on DSH 0.2.x should stay on 2.0.1.
 
 ### About the settings-exposure patch (very old harnesses only)
 
@@ -102,6 +102,9 @@ registers host-side but the browser gets `settings-not-exposed`, so the row
 renders but never persists. The script detects the allowlist before touching
 anything:
 
+Those old releases are outside 2.1.0's supported range; the script is kept only
+for developers still maintaining older branches.
+
 ```bash
 node scripts/patch-apiproxy.mjs          # dry run: detect and report only
 node scripts/patch-apiproxy.mjs --write  # apply (writes a .dsh-thinking-language.bak backup first)
@@ -109,7 +112,8 @@ node scripts/patch-apiproxy.mjs --write  # apply (writes a .dsh-thinking-languag
 
 ## Usage
 
-1. Open **Settings** (gear icon) → **Thinking language** in the left nav.
+1. Open **Settings** (gear icon) → **Thinking language** in the left nav (the
+   same settings page is also available from the plugin's page under **Plugins**).
 2. Pick a language on that page (or choose *Follow the system (auto)* to use
    the system UI locale).
 3. Start a **new session** — its thinking process is written in the selected
@@ -117,12 +121,18 @@ node scripts/patch-apiproxy.mjs --write  # apply (writes a .dsh-thinking-languag
 
 ## Compatibility
 
-Since 2.0.0 the plugin targets **DSH 0.2.2-rc.1** and the rest of that line,
-declared through `package.json`'s `engines.dsh` (`>=0.2.2-rc.1 <0.3.0-0`).
-Client resources follow the 0.2.x contract, the icon is exposed through
-`exports["./icon"]`, and the plugin-manager title/description come from the
-exported `locale/{en,zh}.json`, so both render even while the plugin is
-**disabled**.
+Since 2.1.0 the plugin targets **DSH 0.3.0-rc.4** and the rest of the 0.3.x
+line, declared through `package.json`'s `engines.dsh` (`^0.3.0-rc.4`). The
+manifest uses `dsh.manifestVersion: 1`. Client resources follow the 0.3
+contract: the bundle uses `@deepseek-ai/dsh-client-ui-primitives/client`,
+declares primitives and the other client packages in `dsh.client.inject`, and
+runs on React 19. The page stylesheet is owned by an `apply` effect and is
+removed when the plugin is disabled or reloaded. Users on DSH 0.2.x should stay
+on 2.0.1.
+
+The icon is exposed through `exports["./icon"]`, and the plugin-manager
+title/description come from the exported `locale/{en,zh}.json`, so both render
+even while the plugin is **disabled**.
 
 The plugin degrades instead of failing when a service or dependency is absent:
 
