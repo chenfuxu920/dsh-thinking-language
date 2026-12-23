@@ -33,6 +33,21 @@
 - 在 DSH 0.3.0-rc.4 的隔离 Web profile 中实际安装并验证：设置页可见、shell 下拉菜单可用、
   选择「Русский」后写入配置且刷新后仍正确显示、插件页显示 v2.1.0，浏览器无报错。
 
+### 发布与离线分发
+
+- **README Fork 说明。** 中英文 README 标明本仓库是
+  [qingmomo233/dsh-thinking-language](https://github.com/qingmomo233/dsh-thinking-language)
+  的 Fork，并列出 DSH 0.3 兼容、首次加载修复、样式生命周期、依赖更新、离线分发和自动发布等改动。
+- **GitHub Actions 自动发布。** 新增 `.github/workflows/release.yml`：push 到 `main`、PR 和
+  `workflow_dispatch` 自动运行测试、打包并上传自包含 tgz artifact；推送与 `package.json`
+  版本一致的 `v*` 标签时自动创建/更新 GitHub Release 并附加离线包；配置 `NPM_TOKEN`
+  secret 后还会以 `npm publish --provenance --access public` 发布到 npm，未配置时仅跳过 npm 步骤。
+- **离线打包脚本。** 新增 `pnpm run pack:offline`（`scripts/pack-offline.mjs`）：在临时目录中
+  复制发布文件、捆绑 `@deepseek-ai/schemastery` 等生产依赖并用 npm pack，产物写到 `dist/`，
+  不修改工作区的 `node_modules`；已在离线安装中验证可通过 `--offline` 安装。
+- **包元数据。** `package.json` 的 `repository`、`homepage` 改指本 Fork；`.gitignore` 忽略
+  `dist/` 与 `*.tgz`；`package.json` 增加 `pack:offline` 脚本。
+
 ## 2.0.1
 
 下拉选择框改为 **DeepSeek Harness 原生控件**，并完成浅色 / 深色主题适配。

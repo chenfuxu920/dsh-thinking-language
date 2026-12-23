@@ -931,6 +931,25 @@ check(
 	JSON.stringify({ schemastery: manifest.dependencies?.["@deepseek-ai/schemastery"], cordis: manifest.devDependencies?.["@deepseek-ai/cordis"] })
 );
 check("package no longer peers on the removed primitives package", manifest.peerDependencies["@deepseek-ai/dsh-client-ui-primitives"] === undefined && manifest.peerDependenciesMeta === undefined);
+const offlineScript = "scripts/pack-offline.mjs";
+check("offline packer script is exposed", manifest.scripts?.["pack:offline"] === `node ${offlineScript}`, String(manifest.scripts?.["pack:offline"]));
+check("offline packer source exists", existsSync(join(hostDir, offlineScript)));
+check(
+	"repository metadata points to this fork",
+	manifest.repository?.url === "git+https://github.com/chenfuxu920/dsh-thinking-language.git" &&
+		manifest.homepage === "https://github.com/chenfuxu920/dsh-thinking-language",
+	JSON.stringify({ repository: manifest.repository?.url, homepage: manifest.homepage })
+);
+const workflowSource = existsSync(join(hostDir, ".github", "workflows", "release.yml"))
+	? readFileSync(join(hostDir, ".github", "workflows", "release.yml"), "utf8")
+	: "";
+check(
+	"GitHub Actions release workflow runs tests, packs offline tarballs, and publishes releases",
+	workflowSource.includes("pnpm test") &&
+		workflowSource.includes("pnpm run pack:offline") &&
+		workflowSource.includes("gh release create") &&
+		workflowSource.includes("npm publish")
+);
 
 // The Plugin Manager reads the locale catalog and the icon WITHOUT activating
 // the plugin, so both must be exported and packaged.

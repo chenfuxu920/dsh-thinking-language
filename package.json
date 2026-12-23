@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/qingmomo233/dsh-thinking-language.git"
+    "url": "git+https://github.com/chenfuxu920/dsh-thinking-language.git"
   },
-  "homepage": "https://github.com/qingmomo233/dsh-thinking-language",
+  "homepage": "https://github.com/chenfuxu920/dsh-thinking-language",
   "keywords": [
     "deepseek",
     "harness",
@@ -53,6 +53,7 @@
     "test": "node smoke-test.mjs && node cordis-check.mjs",
     "test:smoke": "node smoke-test.mjs",
     "test:cordis": "node cordis-check.mjs",
+    "pack:offline": "node scripts/pack-offline.mjs",
     "patch:apiproxy": "node scripts/patch-apiproxy.mjs"
   },
   "dsh": {
